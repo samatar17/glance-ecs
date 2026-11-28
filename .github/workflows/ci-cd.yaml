@@ -24,7 +24,7 @@ jobs:
 
       - name: Test health endpoint
         run: |
-          docker run -d --name glance-test -p 8080:80 glance-ecs:test
+          docker run -d --name glance-test -p 8080:8080 glance-ecs:test
           curl --retry 10 --retry-delay 3 --retry-connrefused --fail http://localhost:8080/health
 
       - name: Scan Docker image

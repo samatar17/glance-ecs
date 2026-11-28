@@ -6,7 +6,7 @@ resource "aws_security_group" "alb" {
   #checkov:skip=CKV_AWS_260:Public HTTP is required exclusively for HTTPS redirection.
   #checkov:skip=CKV2_AWS_5:Security group is referenced by the ALB module.
   name        = "glance-alb-sg"
-  description = "Public HTTP and HTTPS access"
+  description = "Managed by Terraform"
   vpc_id      = var.vpc_id
 
   ingress {
@@ -37,7 +37,7 @@ resource "aws_security_group" "alb" {
 resource "aws_security_group" "ecs" {
   #checkov:skip=CKV2_AWS_5:Security group is referenced by the ECS service module.
   name        = "glance-ecs-sg"
-  description = "Glance ECS application security"
+  description = "Managed by Terraform"
   vpc_id      = var.vpc_id
 
   ingress {
@@ -64,3 +64,4 @@ resource "aws_security_group" "ecs" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 }
+

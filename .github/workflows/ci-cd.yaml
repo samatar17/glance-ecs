@@ -56,3 +56,58 @@ jobs:
         with:
           directory: infra
           framework: terraform
+      - name: Save tested Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save glance-ecs:test -o glance-image.tar
+
+      - name: Upload tested image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v6
+        with:
+          name: glance-image
+          path: glance-image.tar
+          retention-days: 1
+
+  publish:
+    name: Publish Image to Amazon ECR
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+
+    steps:
+      - name: Download tested image
+        uses: actions/download-artifact@v7
+        with:
+          name: glance-image
+
+      - name: Load Docker image
+        run: docker load -i glance-image.tar
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      - name: Login and push to ECR
+        run: |
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="$ACCOUNT.dkr.ecr.eu-north-1.amazonaws.com"
+          IMAGE="$REGISTRY/glance-ecs:$GITHUB_SHA"
+
+          aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin "$REGISTRY"
+
+          if aws ecr describe-images --repository-name glance-ecs --image-ids imageTag="$GITHUB_SHA" > /tmp/image.json 2>/tmp/ecr-error; then
+            echo "Image already exists: $IMAGE"
+          elif grep -q ImageNotFoundException /tmp/ecr-error; then
+            docker tag glance-ecs:test "$IMAGE"
+            docker push "$IMAGE"
+          else
+            cat /tmp/ecr-error
+            exit 1
+          fi

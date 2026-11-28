@@ -1,4 +1,4 @@
-variable "public_subnet_ids" {
+variable "private_subnet_ids" {
   type = list(string)
 }
 
@@ -28,11 +28,17 @@ variable "aws_region" {
 
 resource "aws_ecs_cluster" "main" {
   name = "glance-ecs-cluster"
+
+  setting {
+    name  = "containerInsights"
+    value = "enabled"
+  }
 }
 
 resource "aws_cloudwatch_log_group" "main" {
   name              = "/ecs/glance"
-  retention_in_days = 7
+  retention_in_days = 365
+  kms_key_id        = aws_kms_key.logs.arn
 }
 
 resource "aws_ecs_task_definition" "main" {
@@ -46,9 +52,10 @@ resource "aws_ecs_task_definition" "main" {
 
   container_definitions = jsonencode([
     {
-      name      = "glance"
-      image     = var.image_uri
-      essential = true
+      name                   = "glance"
+      image                  = var.image_uri
+      essential              = true
+      readonlyRootFilesystem = true
 
       portMappings = [
         {
@@ -80,9 +87,9 @@ resource "aws_ecs_service" "main" {
   health_check_grace_period_seconds = 60
 
   network_configuration {
-    subnets          = var.public_subnet_ids
+    subnets          = var.private_subnet_ids
     security_groups  = [var.ecs_security_group_id]
-    assign_public_ip = true
+    assign_public_ip = false
   }
 
   load_balancer {

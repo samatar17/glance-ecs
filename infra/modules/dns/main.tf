@@ -11,6 +11,8 @@ variable "alb_zone_id" {
 }
 
 resource "aws_route53_zone" "main" {
+  #checkov:skip=CKV2_AWS_38:DNSSEC deferred for this learning environment.
+  #checkov:skip=CKV2_AWS_39:DNS query logging deferred for cost control.
   name = var.domain_name
 }
 

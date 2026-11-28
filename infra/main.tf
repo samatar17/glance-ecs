@@ -31,7 +31,7 @@ module "dns" {
 
 module "ecs" {
   source                = "./modules/ecs"
-  public_subnet_ids     = module.vpc.public_subnet_ids
+  private_subnet_ids    = module.vpc.private_subnet_ids
   ecs_security_group_id = module.security.ecs_security_group_id
   execution_role_arn    = module.iam.execution_role_arn
   task_role_arn         = module.iam.task_role_arn

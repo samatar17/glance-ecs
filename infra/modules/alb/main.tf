@@ -11,11 +11,22 @@ variable "alb_security_group_id" {
 }
 
 resource "aws_lb" "main" {
-  name               = "glance-ecs-alb"
-  internal           = false
-  load_balancer_type = "application"
-  security_groups    = [var.alb_security_group_id]
-  subnets            = var.public_subnet_ids
+  #checkov:skip=CKV2_AWS_28:WAF deferred for the low-cost learning environment.
+  name                       = "glance-ecs-alb"
+  internal                   = false
+  load_balancer_type         = "application"
+  security_groups            = [var.alb_security_group_id]
+  subnets                    = var.public_subnet_ids
+  drop_invalid_header_fields = true
+  enable_deletion_protection = true
+
+  access_logs {
+    bucket  = aws_s3_bucket.alb_access.bucket
+    enabled = true
+    prefix  = "alb"
+  }
+
+  depends_on = [aws_s3_bucket_policy.alb_access, aws_s3_bucket_public_access_block.alb_access, aws_s3_bucket_server_side_encryption_configuration.alb_access]
 
   tags = {
     Name = "glance-ecs-alb"

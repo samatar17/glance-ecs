@@ -1,5 +1,36 @@
+# Original Glance exclusions
 /assets
 /build
 /playground
 /.idea
 /glance*.yml
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# Docker image archives
+*.tar
+
+# Operating system files
+.DS_Store
+Thumbs.db

@@ -1,448 +1,246 @@
-<p align="center"><img src="docs/logo.png"></p>
-<h1 align="center">Glance</h1>
-<p align="center">
-  <a href="#installation">Install</a> •
-  <a href="docs/configuration.md#configuring-glance">Configuration</a> •
-  <a href="https://discord.com/invite/7KQ7Xa9kJd">Discord</a> •
-  <a href="https://github.com/sponsors/glanceapp">Sponsor</a>
-</p>
-<p align="center">
-  <a href="https://github.com/glanceapp/community-widgets">Community widgets</a> •
-  <a href="docs/preconfigured-pages.md">Preconfigured pages</a> •
-  <a href="docs/themes.md">Themes</a>
-</p>
+# Glance on AWS ECS Fargate | DevOps Final Project
 
-<p align="center">A lightweight, highly customizable dashboard that displays<br> your feeds in a beautiful, streamlined interface</p>
+[![ECS CI/CD](https://github.com/samatar17/glance-ecs/actions/workflows/ci-cd.yaml/badge.svg)](https://github.com/samatar17/glance-ecs/actions/workflows/ci-cd.yaml)
 
-![](docs/images/readme-main-image.png)
+**CoderCo DevOps Academy — The ECS Project (Original)**
 
-## Features
-### Various widgets
-* RSS feeds
-* Subreddit posts
-* Hacker News posts
-* Weather forecasts
-* YouTube channel uploads
-* Twitch channels
-* Market prices
-* Docker containers status
-* Server stats
-* Custom widgets
-* [and many more...](docs/configuration.md#configuring-glance)
+I deployed Glance, an open-source dashboard, to AWS ECS Fargate using Docker, modular Terraform and GitHub Actions. I started with a manual AWS deployment to understand the individual services, then moved to infrastructure as code and automated delivery with security checks, temporary AWS credentials and post-deployment verification.
 
-### Fast and lightweight
-* Low memory usage
-* Few dependencies
-* Minimal vanilla JS
-* Single <20mb binary available for multiple OSs & architectures and just as small Docker container
-* Uncached pages usually load within ~1s (depending on internet speed and number of widgets)
+- **Application:** [tm.samatar.co.uk](https://tm.samatar.co.uk)
+- **Health endpoint:** [/health](https://tm.samatar.co.uk/health)
+- **Region:** `eu-north-1` (Stockholm)
+- **Verified deployment:** 28 November 2026
+- **CI/CD evidence:** [GitHub Actions workflow runs](https://github.com/samatar17/glance-ecs/actions/workflows/ci-cd.yaml)
 
-### Tons of customizability
-* Different layouts
-* As many pages/tabs as you need
-* Numerous configuration options for each widget
-* Multiple styles for some widgets
-* Custom CSS
+The application was successfully verified over HTTPS after the automated deployment. The live endpoint may become unavailable if the learning environment is taken down to avoid ongoing AWS charges.
 
-### Optimized for mobile devices
-Because you'll want to take it with you on the go.
+## Architecture
 
-![](docs/images/mobile-preview.png)
+![Glance ECS architecture: GitHub Actions, OIDC, Terraform, ECR, S3, VPC, public ALB, private ECS Fargate, DNS, logging and encryption](architecture.svg)
 
-### Themeable
-Easily create your own theme by tweaking a few numbers or choose from one of the [already available themes](docs/themes.md).
+[View the full-size SVG architecture diagram](architecture.svg).
 
-![](docs/images/themes-example.png)
+The design separates public traffic, private application tasks and the deployment pipeline. GitHub Actions builds and tests the container, scans the image and infrastructure, assumes an AWS IAM role through OIDC, pushes the image to ECR and updates ECS through Terraform. The public Application Load Balancer terminates TLS and forwards application requests to Fargate tasks in private subnets.
 
-<br>
+## What I Built
 
-## Configuration
-Configuration is done through YAML files, to learn more about how the layout works, how to add more pages and how to configure widgets, visit the [configuration documentation](docs/configuration.md#configuring-glance).
-<details>
-<summary><strong>Preview example configuration file</strong></summary>
-<br>
+| Area | Implementation |
+| --- | --- |
+| Application | Glance dashboard with an HTTP `/health` endpoint returning `{"status":"ok"}` |
+| Containerisation | Multi-stage Dockerfile, `.dockerignore`, non-root runtime and container health testing |
+| Registry | Amazon ECR with immutable commit-SHA image tags and AES256 encryption |
+| Compute | Amazon ECS Fargate, cluster `glance-ecs-cluster`, service `glance-ecs-service` |
+| Network | VPC, two Availability Zones, two public and two private subnets, internet gateway and one NAT gateway |
+| Load balancing | Internet-facing ALB, HTTP-to-HTTPS redirect and target health checks on port 8080 |
+| Domain and TLS | Route 53 DNS delegation, AWS Certificate Manager certificate and HTTPS listener |
+| Infrastructure as code | Terraform modules for VPC, security, IAM, ECR, ALB, DNS and ECS |
+| Remote state | Separate encrypted, versioned S3 bucket with native S3 lockfile |
+| CI/CD | GitHub Actions build, test, scan, publish, plan, safe apply and deployment verification |
+| Authentication | GitHub OIDC and scoped IAM deployment permissions |
+| Observability | CloudWatch Logs, ECS Container Insights, KMS log encryption and S3 ALB access logging |
 
-```yaml
-pages:
-  - name: Home
-    columns:
-      - size: small
-        widgets:
-          - type: calendar
-            first-day-of-week: monday
+## Implementation Journey
 
-          - type: rss
-            limit: 10
-            collapse-after: 3
-            cache: 12h
-            feeds:
-              - url: https://selfh.st/rss/
-                title: selfh.st
-                limit: 4
-              - url: https://ciechanow.ski/atom.xml
-              - url: https://www.joshwcomeau.com/rss.xml
-                title: Josh Comeau
-              - url: https://samwho.dev/rss.xml
-              - url: https://ishadeed.com/feed.xml
-                title: Ahmad Shadeed
+### 1. Local application and Docker
 
-          - type: twitch-channels
-            channels:
-              - theprimeagen
-              - j_blow
-              - piratesoftware
-              - cohhcarnage
-              - christitustech
-              - EJ_SA
+I prepared the Glance application, verified its health endpoint and containerised it using Docker. I used a multi-stage build and a non-root runtime, and excluded unnecessary build files using `.dockerignore`. The container serves HTTP on port 8080.
 
-      - size: full
-        widgets:
-          - type: group
-            widgets:
-              - type: hacker-news
-              - type: lobsters
+The health endpoint provided a consistent test for local development, continuous integration, the load balancer and the live deployment.
 
-          - type: videos
-            channels:
-              - UCXuqSBlHAE6Xw-yeJA0Tunw # Linus Tech Tips
-              - UCR-DXc1voovS8nhAvccRZhg # Jeff Geerling
-              - UCsBjURrPoezykLs9EqgamOA # Fireship
-              - UCBJycsmduvYEL83R_U4JriQ # Marques Brownlee
-              - UCHnyfMqiRRG1u-2MsSQLbXA # Veritasium
+### 2. Manual AWS deployment (ClickOps)
 
-          - type: group
-            widgets:
-              - type: reddit
-                subreddit: technology
-                show-thumbnails: true
-              - type: reddit
-                subreddit: selfhosted
-                show-thumbnails: true
+I initially configured the AWS infrastructure manually to understand ECR, ECS task definitions, Fargate services, the load balancer, DNS and certificate validation. I verified the application through the custom domain, HTTPS, target health and CloudWatch logs before moving to automation.
 
-      - size: small
-        widgets:
-          - type: weather
-            location: London, United Kingdom
-            units: metric
-            hour-format: 12h
+### 3. Terraform infrastructure as code
 
-          - type: markets
-            markets:
-              - symbol: SPY
-                name: S&P 500
-              - symbol: BTC-USD
-                name: Bitcoin
-              - symbol: NVDA
-                name: NVIDIA
-              - symbol: AAPL
-                name: Apple
-              - symbol: MSFT
-                name: Microsoft
+I created reusable Terraform modules to describe the infrastructure and connected them in the root module. I formatted and validated the configuration, inspected deployment plans and applied the infrastructure. I subsequently hardened the design with private ECS networking, restricted security-group rules, encrypted application logs, access logging and monitoring.
 
-          - type: releases
-            cache: 1d
-            repositories:
-              - glanceapp/glance
-              - go-gitea/gitea
-              - immich-app/immich
-              - syncthing/syncthing
-```
-</details>
+I preserved the existing ECR repository and security groups when a Terraform plan proposed unnecessary replacements. Only the ECS task definition needed to be replaced for the application update.
 
-<br>
+### 4. Remote state and IAM
 
-## Installation
+Initially Terraform state was stored locally. I backed up the state, created an S3 backend with public access blocked and versioning enabled, then migrated the existing state. I verified the remote state contained the previously managed resources rather than creating an empty deployment.
 
-Choose one of the following methods:
+I configured GitHub OIDC authentication and scoped the deployment role to the permissions needed for ECR publishing, Terraform state access, infrastructure inspection and ECS application updates. The role is not intended to perform unrestricted infrastructure creation or destruction.
 
-<details>
-<summary><strong>Docker compose using provided directory structure (recommended)</strong></summary>
-<br>
+### 5. Security testing and automated delivery
 
-Create a new directory called `glance` as well as the template files within it by running:
+I configured GitHub Actions to build and test the Docker image, scan it with Trivy, validate Terraform and scan infrastructure with Checkov. The tested image is passed to the publishing job and tagged with the Git commit SHA. The deployment job uses Terraform remote state and a safety gate to permit only the expected ECS task-definition replacement and service update.
 
-```bash
-mkdir glance && cd glance && curl -sL https://github.com/glanceapp/docker-compose-template/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 2
-```
+### 6. Final verification
 
-*[click here to view the files that will be created](https://github.com/glanceapp/docker-compose-template/tree/main/root)*
+After resolving AWS permission issues, the full CI/CD pipeline completed successfully. It waited for ECS service stability, checked the deployed image tag and tested the live HTTPS health endpoint. I also verified the load balancer target was healthy in a private subnet and opened the live Glance dashboard in the browser.
 
-Then, edit the following files as desired:
-* `docker-compose.yml` to configure the port, volumes and other containery things
-* `config/home.yml` to configure the widgets or layout of the home page
-* `config/glance.yml` if you want to change the theme or add more pages
+## AWS Networking
 
-<details>
-<summary>Other files you may want to edit</summary>
+| Availability Zone | Public subnet | Private application subnet |
+| --- | --- | --- |
+| `eu-north-1a` | `10.0.0.0/24` | `10.0.10.0/24` |
+| `eu-north-1b` | `10.0.1.0/24` | `10.0.11.0/24` |
 
-* `.env` to configure environment variables that will be available inside configuration files
-* `assets/user.css` to add custom CSS
-</details>
+The VPC uses `10.0.0.0/16`. The public ALB accepts HTTP on port 80 for redirection and HTTPS on port 443. The ALB forwards HTTP traffic and `/health` checks to ECS on port 8080. ECS accepts application traffic from the ALB security group and tasks have no public IP. A single NAT gateway provides outbound connectivity for the private tasks, including image pulls and application requests. A single NAT gateway is a learning-environment cost trade-off, not a fully redundant production NAT design.
 
-When ready, run:
+## CI/CD Workflow
+
+The main workflow is [`.github/workflows/ci-cd.yaml`](.github/workflows/ci-cd.yaml). The separate [OIDC test workflow](.github/workflows/oidc-test.yaml) was used to verify AWS authentication.
+
+| Job | Operations |
+| --- | --- |
+| Build and Security Checks | Docker build, `/health` test, Trivy image scan, Terraform format/init/validate and Checkov scan |
+| Publish Image to Amazon ECR | Retrieve the tested image, authenticate via OIDC, tag with commit SHA and push to ECR |
+| Deploy to AWS ECS | Authenticate, initialise remote state, plan, enforce the deployment safety gate, apply, wait for ECS stability, verify the image and test live HTTPS health |
+
+On the verified run, all three jobs succeeded. The final successful attempt displayed a total duration of **3 minutes 25 seconds**. Earlier failed attempts were retained in the workflow history as evidence of troubleshooting.
+
+The Terraform deployment safety gate intentionally stops application releases if unrelated infrastructure changes are proposed. Foundational infrastructure changes should be reviewed and applied separately with appropriate permissions.
+
+## Security and Monitoring
+
+- OIDC uses temporary AWS credentials instead of storing long-lived access keys in GitHub.
+- ECS tasks run privately and the application is reachable through the HTTPS load balancer.
+- The application container runs with a read-only root filesystem in the deployed task definition.
+- ECR uses immutable tags and encryption at rest.
+- S3 remote state is encrypted and versioned with public access blocked and state locking enabled.
+- CloudWatch application logs use a customer-managed KMS key and 365-day retention; ECS Container Insights is enabled.
+- ALB access logs are stored in a separate S3 bucket with SSE-S3 encryption, public access restrictions, versioning and lifecycle rules.
+- Trivy and Checkov are integrated into the delivery pipeline.
+
+### Security exceptions and trade-offs
+
+Checkov reported **86 passed, 0 failed and 11 skipped** at an intermediate hardening checkpoint. A later ECR exception was added to preserve the existing AES256-encrypted repository and its images. The final CI workflow passed, but the earlier numeric result is not presented as a final scan count. Skipped checks are exceptions, not remediated controls.
+
+Examples include deferring WAF and selected additional logging, replication and DNS controls for this learning environment, retaining port 80 for HTTPS redirection, and using SSE-S3 for ALB access logging. The exact check IDs and rationales are maintained in the Terraform configuration. These exceptions would need review against the requirements of a production environment and the academy's assessment criteria.
+
+## Project Evidence
+
+The following selected screenshots document the build, deployment and verification milestones. The original screenshots are kept separately; the named evidence files below are the reviewed copies for the public portfolio.
+
+<!-- EVIDENCE_START -->
+
+### Docker build and local health test
+
+![Docker build and local health test](screenshots/verified/docker-health.png)
+
+### Initial AWS deployment
+
+![Initial AWS ECS deployment](screenshots/verified/aws-manual-deployment.png)
+
+### Terraform infrastructure deployment
+
+![Successful Terraform deployment](screenshots/verified/terraform-apply.png)
+
+### Security scanning
+
+![Checkov scan showing passed, failed and skipped checks](screenshots/verified/checkov.png)
+
+### GitHub OIDC authentication
+
+![Successful AWS OIDC authentication test](screenshots/verified/oidc.png)
+
+### Terraform remote state
+
+![Terraform remote backend initialisation](screenshots/verified/terraform-state.png)
+
+### Automated ECR publishing
+
+![Successful image publishing to Amazon ECR](screenshots/verified/ecr-publish.png)
+
+### Complete CI/CD pipeline
+
+![All three GitHub Actions jobs passed](screenshots/verified/cicd.png)
+
+### Automated deployment and health verification
+
+![Successful Terraform deployment and automated verification steps](screenshots/verified/automated-deployment.png)
+
+### Healthy private ECS target and HTTPS health endpoint
+
+![Healthy ALB target and successful application health response](screenshots/verified/target-health.png)
+
+### Live Glance application
+
+![Glance dashboard running over HTTPS](screenshots/verified/live-glance.png)
+
+<!-- EVIDENCE_END -->
+
+## Running the Application Locally
+
+From the repository root with Docker running:
 
 ```bash
-docker compose up -d
+docker build -t glance-ecs:local .
+docker run --rm -p 8080:8080 glance-ecs:local
 ```
 
-If you encounter any issues, you can check the logs by running:
+In a separate terminal:
 
 ```bash
-docker compose logs
+curl http://localhost:8080/health
 ```
 
-<hr>
-</details>
+On Windows PowerShell, use `curl.exe` instead of `curl` if needed.
 
-<details>
-<summary><strong>Docker compose manual</strong></summary>
-<br>
+Expected response:
 
-Create a `docker-compose.yml` file with the following contents:
-
-```yaml
-services:
-  glance:
-    container_name: glance
-    image: glanceapp/glance
-    restart: unless-stopped
-    volumes:
-      - ./config:/app/config
-    ports:
-      - 8080:8080
+```json
+{"status":"ok"}
 ```
 
-Then, create a new directory called `config` and download the example starting [`glance.yml`](https://github.com/glanceapp/glance/blob/main/docs/glance.yml) file into it by running:
+## Infrastructure and Deployment Instructions
+
+Prerequisites: Docker, Git, Terraform (1.10 or later for S3 lockfile support), AWS CLI, an authorised AWS account and an appropriately delegated domain. The committed backend configuration refers to the project's existing S3 bucket; anyone reproducing the project in a different account must configure their own secure backend, domain and IAM roles before initialising Terraform. Do not reuse the original account's state or credentials.
+
+To check the configuration locally without connecting to the live backend:
 
 ```bash
-mkdir config && wget -O config/glance.yml https://raw.githubusercontent.com/glanceapp/glance/refs/heads/main/docs/glance.yml
+terraform -chdir=infra fmt -check -recursive
+terraform -chdir=infra init -backend=false
+terraform -chdir=infra validate
 ```
 
-Feel free to edit the `glance.yml` file to your liking, and when ready run:
+For the existing AWS environment, initialise the configured backend and review a plan using the SHA of an image already published in ECR:
 
 ```bash
-docker compose up -d
+terraform -chdir=infra init
+terraform -chdir=infra plan -var="image_tag=<published-image-sha>"
 ```
 
-If you encounter any issues, you can check the logs by running:
+The existing GitHub Actions workflow automates application updates on pushes to the main branch using the `AWS_ROLE_ARN` repository variable. Foundational AWS infrastructure, the remote backend and the IAM role must already exist for this restricted deployment workflow to operate.
+
+Verify the running application:
 
 ```bash
-docker logs glance
+curl --fail --show-error https://tm.samatar.co.uk/health
 ```
 
-<hr>
-</details>
+## Challenges and How I Resolved Them
 
-<details>
-<summary><strong>Manual binary installation</strong></summary>
-<br>
+| Challenge | Resolution |
+| --- | --- |
+| DNS delegation and HTTPS validation | Checked nameserver delegation, certificate validation records and the HTTPS listener. |
+| CI container health checks | Corrected the container port mapping and added retries and diagnostic logs. |
+| Terraform security findings | Hardened networking, logging, encryption and security rules; documented selected exceptions instead of claiming they were fixed. |
+| Local Terraform state | Backed up and migrated existing state to an encrypted, versioned S3 backend; verified that existing resources remained tracked. |
+| Unexpected resource replacements | Inspected Terraform plan output and retained existing ECR encryption and security-group descriptions to avoid unnecessary replacements. |
+| HTTP 503 during rolling deployment | Inspected ECS service events, container logs, security groups, subnet CIDRs and target health. The replacement private task became healthy as the old task drained. |
+| Automated deployment blocked by S3 permissions | Confirmed the logging bucket still existed, identified missing read permissions and granted bucket-scoped inspection access. The deployment safety gate remained enabled. |
 
-Precompiled binaries are available for Linux, Windows and macOS (x86, x86_64, ARM and ARM64 architectures).
+## What I Learned
 
-### Linux
+This project helped me understand how AWS networking, IAM, containerisation, infrastructure as code and CI/CD work together in a complete cloud deployment. I learned to troubleshoot from actual logs and deployment plans, distinguish a successful infrastructure apply from a healthy application, protect existing resources from unintended replacement and verify that a release really deployed the expected image.
 
-Visit the [latest release page](https://github.com/glanceapp/glance/releases/latest) for available binaries. You can place the binary in `/opt/glance/` and have it start with your server via a [systemd service](https://linuxhandbook.com/create-systemd-services/). By default, when running the binary, it will look for a `glance.yml` file in the directory it's placed in. To specify a different path for the config file, use the `--config` option:
+My biggest takeaway was that reliable automation is not just about making the pipeline green. It also requires controlled permissions, security checks, predictable infrastructure changes and verification after deployment.
 
-```bash
-/opt/glance/glance --config /etc/glance.yml
-```
+## Cost Management and Cleanup
 
-To grab a starting template for the config file, run:
+This learning environment includes billable services such as the ALB, Fargate tasks, NAT gateway, public IPv4 addresses, KMS, CloudWatch and S3/ECR storage. After assessment, review the teardown plan with an authorised AWS identity before applying it. Disable automatic deployment before cleanup. ALB deletion protection (if enabled), non-empty ECR repositories and versioned access-log buckets may require explicit handling. Preserve the Terraform state and any required evidence until cleanup is verified. The remote-state bucket was bootstrapped separately and must be managed separately from the application infrastructure.
 
-```bash
-wget https://raw.githubusercontent.com/glanceapp/glance/refs/heads/main/docs/glance.yml
-```
+Do not delete shared DNS records, unrelated resources or the state bucket before the managed infrastructure has been safely removed.
 
-### Windows
+## Attribution and Licence
 
-Download and extract the executable from the [latest release](https://github.com/glanceapp/glance/releases/latest) (most likely the file called `glance-windows-amd64.zip` if you're on a 64-bit system) and place it in a folder of your choice. Then, create a new text file called `glance.yml` in the same folder and paste the content from [here](https://raw.githubusercontent.com/glanceapp/glance/refs/heads/main/docs/glance.yml) in it. You should then be able to run the executable and access the dashboard by visiting `http://localhost:8080` in your browser.
+Glance is an open-source application developed by the Glance community. My contribution in this repository is the DevOps work: containerisation, AWS infrastructure, security hardening, automated delivery, troubleshooting and documentation.
 
-
-
-<hr>
-</details>
-
-<details>
-<summary><strong>Other</strong></summary>
-<br>
-
-Glance can also be installed through the following 3rd party channels:
-* [Proxmox VE Helper Script](https://community-scripts.org/scripts/glance?id=glance)
-* [NixOS package](https://search.nixos.org/packages?channel=unstable&show=glance)
-* [Hostinger](https://www.hostinger.com/vps/docker/glance)
-* [Coolify.io](https://coolify.io/docs/services/glance/)
-* [Podway](https://podway.io/start?app=glance&ref=docs-glance)
-
-<hr>
-</details>
-
-<br>
-
-## Common issues
-<details>
-<summary><strong>Requests timing out</strong></summary>
-
-The most common cause of this is when using Pi-Hole, AdGuard Home or other ad-blocking DNS services, which by default have a fairly low rate limit. Depending on the number of widgets you have in a single page, this limit can very easily be exceeded. To fix this, increase the rate limit in the settings of your DNS service.
-
-If using Podman, in some rare cases the timeout can be caused by an unknown issue, in which case it may be resolved by adding the following to the bottom of your `docker-compose.yml` file:
-```yaml
-networks:
-  podman:
-    external: true
-```
-</details>
-
-<details>
-<summary><strong>Broken layout for markets, bookmarks or other widgets</strong></summary>
-
-This is almost always caused by the browser extension Dark Reader. To fix this, disable dark mode for the domain where Glance is hosted.
-</details>
-
-<details>
-<summary><strong>cannot unmarshal !!map into []glance.page</strong></summary>
-
-The most common cause of this is having a `pages` key in your `glance.yml` and then also having a `pages` key inside one of your included pages. To fix this, remove the `pages` key from the top of your included pages.
-
-</details>
-
-<br>
-
-## FAQ
-<details>
-<summary><strong>Does the information on the page update automatically?</strong></summary>
-No, a page refresh is required to update the information. Some things do dynamically update where it makes sense, like the clock widget and the relative time showing how long ago something happened.
-</details>
-
-<details>
-<summary><strong>How frequently do widgets update?</strong></summary>
-No requests are made periodically in the background, information is only fetched upon loading the page and then cached. The default cache lifetime is different for each widget and can be configured.
-</details>
-
-<details>
-<summary><strong>Can I create my own widgets?</strong></summary>
-
-Yes, there are multiple ways to create custom widgets:
-* `iframe` widget - allows you to embed things from other websites
-* `html` widget - allows you to insert your own static HTML
-* `extension` widget - fetch HTML from a URL
-* `custom-api` widget - fetch JSON from a URL and render it using custom HTML
-</details>
-
-<details>
-<summary><strong>Can I change the title of a widget?</strong></summary>
-
-Yes, the title of all widgets can be changed by specifying the `title` property in the widget's configuration:
-
-```yaml
-- type: rss
-  title: My custom title
-
-- type: markets
-  title: My custom title
-
-- type: videos
-  title: My custom title
-
-# and so on for all widgets...
-```
-</details>
-
-<br>
-
-## Feature requests
-
-New feature suggestions are always welcome and will be considered, though please keep in mind that some of them may be out of scope for what the project is trying to achieve (or is reasonably capable of). If you have an idea for a new feature and would like to share it, you can do so [here](https://github.com/glanceapp/glance/issues/new?template=feature_request.yml).
-
-Feature requests are tagged with one of the following:
-
-* [Roadmap](https://github.com/glanceapp/glance/labels/roadmap) - will be implemented in a future release
-* [Backlog](https://github.com/glanceapp/glance/labels/backlog) - may be implemented in the future but needs further feedback or interest from the community
-* [Icebox](https://github.com/glanceapp/glance/labels/icebox) - no plans to implement as it doesn't currently align with the project's goals or capabilities, may be revised at a later date
-
-<br>
-
-## Building from source
-
-Choose one of the following methods:
-
-<details>
-<summary><strong>Build binary with Go</strong></summary>
-<br>
-
-Requirements: [Go](https://go.dev/dl/) >= v1.23
-
-To build the project for your current OS and architecture, run:
-
-```bash
-go build -o build/glance .
-```
-
-To build for a specific OS and architecture, run:
-
-```bash
-GOOS=linux GOARCH=amd64 go build -o build/glance .
-```
-
-[*click here for a full list of GOOS and GOARCH combinations*](https://go.dev/doc/install/source#:~:text=$GOOS%20and%20$GOARCH)
-
-Alternatively, if you just want to run the app without creating a binary, like when you're testing out changes, you can run:
-
-```bash
-go run .
-```
-<hr>
-</details>
-
-<details>
-<summary><strong>Build project and Docker image with Docker</strong></summary>
-<br>
-
-Requirements: [Docker](https://docs.docker.com/engine/install/)
-
-To build the project and image using just Docker, run:
-
-*(replace `owner` with your name or organization)*
-
-```bash
-docker build -t owner/glance:latest .
-```
-
-If you wish to push the image to a registry (by default Docker Hub), run:
-
-```bash
-docker push owner/glance:latest
-```
-
-<hr>
-</details>
-
-<br>
-
-## Contributing guidelines
-
-* Before working on a new feature it's preferable to submit a feature request first and state that you'd like to implement it yourself
-* Please don't submit PRs for feature requests that are either in the roadmap<sup>[1]</sup>, backlog<sup>[2]</sup> or icebox<sup>[3]</sup>
-* Use `dev` for the base branch if you're adding new features or fixing bugs, otherwise use `main`
-* Avoid introducing new dependencies
-* Avoid making backwards-incompatible configuration changes
-* Avoid introducing new colors or hard-coding colors, use the standard `primary`, `positive` and `negative`
-* For icons, try to use [heroicons](https://heroicons.com/) where applicable
-* Provide a screenshot of the changes if UI related where possible
-* No `package.json`
-
-<details>
-<summary><strong><sup>[1] [2] [3]</sup></strong></summary>
-
-[1] The feature likely already has work put into it that may conflict with your implementation
-
-[2] The demand, implementation or functionality for this feature is not yet clear
-
-[3] No plans to add this feature for the time being
-
-</details>
-
-<br>
-
-## Thank you
-
-To all the people who were generous enough to [sponsor](https://github.com/sponsors/glanceapp) the project and to everyone who has contributed in any way, be it PRs, submitting issues, helping others in the discussions or Discord server, creating guides and tools or just mentioning Glance on social media. Your support is greatly appreciated and helps keep the project going.
+- Upstream application: [glanceapp/glance](https://github.com/glanceapp/glance)
+- Original licence: [AGPL-3.0](LICENSE)
+- Upstream application documentation remains in the `docs/` directory.

@@ -6,14 +6,15 @@
 
 I deployed Glance, an open-source dashboard, to AWS ECS Fargate using Docker, modular Terraform and GitHub Actions. I started with a manual AWS deployment to understand the individual services, then moved to infrastructure as code and automated delivery with security checks, temporary AWS credentials and post-deployment verification.
 
-- **Application:** [tm.samatar.co.uk](https://tm.samatar.co.uk)
-- **Health endpoint:** [/health](https://tm.samatar.co.uk/health)
+- **Deployment status:** Successfully deployed, verified and decommissioned.
+- **Previous application URL:** `https://tm.samatar.co.uk`
+- **Health endpoint:** `/health` — successfully verified before teardown.
 - **Region:** `eu-north-1` (Stockholm)
 - **Verified deployment:** 28 November 2026
+- **Infrastructure cleanup:** 3 December 2026
 - **CI/CD evidence:** [GitHub Actions workflow runs](https://github.com/samatar17/glance-ecs/actions/workflows/ci-cd.yaml)
 
-The application was successfully verified over HTTPS after the automated deployment. The live endpoint may become unavailable if the learning environment is taken down to avoid ongoing AWS charges.
-
+The application was successfully deployed and verified over HTTPS. All 42 Terraform-managed resources were subsequently destroyed to avoid ongoing infrastructure costs. The remote-state bucket, source code, documentation and deployment evidence have been retained for assessment and future redeployment.
 ## Architecture
 
 ![Glance ECS architecture: GitHub Actions, OIDC, Terraform, ECR, S3, VPC, public ALB, private ECS Fargate, DNS, logging and encryption](architecture.svg)
@@ -160,7 +161,17 @@ The following selected screenshots document the build, deployment and verificati
 ### Live Glance application
 
 ![Glance dashboard running over HTTPS](screenshots/verified/live-glance.png)
+### Terraform infrastructure destruction
 
+![Successfully destroyed 42 Terraform resources](screenshots/verified/terraform-destroy.png)
+
+### Empty Terraform state
+
+![Empty Terraform state after destruction](screenshots/verified/terraform-state-empty.png)
+
+### AWS cleanup verification
+
+![AWS resource cleanup verified](screenshots/verified/aws-cleanup-verified.png)
 <!-- EVIDENCE_END -->
 
 ## Running the Application Locally
@@ -233,10 +244,20 @@ My biggest takeaway was that reliable automation is not just about making the pi
 
 ## Cost Management and Cleanup
 
-This learning environment includes billable services such as the ALB, Fargate tasks, NAT gateway, public IPv4 addresses, KMS, CloudWatch and S3/ECR storage. After assessment, review the teardown plan with an authorised AWS identity before applying it. Disable automatic deployment before cleanup. ALB deletion protection (if enabled), non-empty ECR repositories and versioned access-log buckets may require explicit handling. Preserve the Terraform state and any required evidence until cleanup is verified. The remote-state bucket was bootstrapped separately and must be managed separately from the application infrastructure.
+Following successful deployment and verification, the application infrastructure was decommissioned on 3 December 2026 to avoid ongoing AWS costs.
 
-Do not delete shared DNS records, unrelated resources or the state bucket before the managed infrastructure has been safely removed.
+The following cleanup steps were completed:
 
+- Disabled automatic deployment in GitHub Actions.
+- Disabled ALB deletion protection and access logging.
+- Removed 866 S3 access-log objects and 10 ECR image entries.
+- Successfully destroyed all 42 Terraform-managed resources.
+- Confirmed that the Terraform state was empty.
+- Verified zero remaining ECS clusters, load balancers, active or deleting NAT gateways and Elastic IP addresses in eu-north-1.
+
+The S3 remote-state bucket was retained for future redeployment and may incur minimal storage charges.
+
+All source code, Terraform configurations, CI/CD workflows, architecture diagrams and deployment evidence have been preserved for assessment and future reference.
 ## Attribution and Licence
 
 Glance is an open-source application developed by the Glance community. My contribution in this repository is the DevOps work: containerisation, AWS infrastructure, security hardening, automated delivery, troubleshooting and documentation.
